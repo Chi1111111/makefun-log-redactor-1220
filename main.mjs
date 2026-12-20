@@ -1,18 +1,21 @@
-// Log secret redactor: three ordered replacements, nothing else touched.
-// Order matters: tokens first, then emails, then card sequences.
+// Log secret redactor, rewritten line by line for this entry.
+// Three ordered replacements; every other character passes through.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const keyPattern = /(sk|pk|mfk)_[A-Za-z0-9_-]{12,}/g;
-const emailPattern = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const cardPattern = /\b(?:\d{4}[- ]?){3}\d{4}\b/g;
+// Step one masks API tokens that carry a known prefix.
+const tokenShape = /(sk|pk|mfk)_[A-Za-z0-9_-]{12,}/g;
+// Step two masks ordinary email addresses.
+const mailboxShape = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+// Step three masks sixteen digit card sequences, grouped or plain.
+const cardShape = /\b(?:\d{4}[- ]?){3}\d{4}\b/g;
 
 export function redact(text) {
-  // Coerce defensively so non-string callers fail soft instead of throwing.
-  return String(text ?? "")
-    .replace(keyPattern, "[KEY]")
-    .replace(emailPattern, "[EMAIL]")
-    .replace(cardPattern, "[CARD]");
+  const source = String(text ?? "");
+  const afterTokens = source.replace(tokenShape, "[KEY]");
+  const afterMail = afterTokens.replace(mailboxShape, "[EMAIL]");
+  const afterCards = afterMail.replace(cardShape, "[CARD]");
+  return afterCards;
 }
 
 const inputDir = process.env.MAKEFUN_INPUT_DIR ?? "/input";
